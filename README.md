@@ -44,17 +44,19 @@ terraform validate
 
 | Bundle | Version |
 |---|---|
-| `aws` | `aws/v1.1.0` |
+| `aws` | `aws/v2.0.0` |
 
-Modules are pinned by git tag in each `source`:
+Versions are pinned **once**, in [`module_versions.tf`](module_versions.tf). Each module block builds its `source` from those locals:
 
 ```hcl
-source = "git::https://github.com/Temecez/temecez_modules.git//modules/aws/s3-bucket?ref=aws/v1.1.0"
+source = "${local.aws_modules}/s3-bucket?ref=${local.module_versions.aws}"
 ```
 
-Terraform doesn't allow variables in `source`, so **all deployments share the version in the code**. Versions are promoted by *when* each stack is applied:
+This needs OpenTofu >= 1.8 (what Spacelift runs) or a recent Terraform (1.17 works). The locals must be static: literals and other locals only, never data sources or resources.
 
-1. On a branch, bump the `ref` (or point it at a release candidate like `aws/v1.2.0-rc.1`) in **every** `aws` module block.
+The version lives in code, so **all deployments share it**. Versions are promoted by *when* each stack is applied:
+
+1. On a branch, change the version in `module_versions.tf` (or point it at a release candidate like `aws/v2.1.0-rc.1`), then run `init -upgrade`.
 2. Use the PR's proposed runs to check dev.
 3. Merge to `main`; confirm dev first, then prod.
 
@@ -66,3 +68,4 @@ Two layers apply tags:
 
 - **Provider `default_tags`** (`providers.tf`) tags every AWS resource in the configuration, including plain `aws_*` resources that don't come from a module.
 - **Module-enforced tags** (e.g. `infra = "true"` in `s3-bucket`) can't be overridden by callers.
+- **Caller-required tags**: from `aws/v2.0.0`, modules fail the plan unless `tags` includes `repository` (this repo's GitHub URL). Pass `local.module_tags` (in `main.tf`) to every module, merged with any extra tags.

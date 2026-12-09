@@ -3,19 +3,23 @@ data "aws_caller_identity" "current" {}
 locals {
   # Bucket names are global; the account ID keeps them unique.
   name_prefix = "temecez-poc-${var.environment}-${data.aws_caller_identity.current.account_id}"
+
+  # Tags every module call passes. aws modules >= v2.0.0 require `repository`.
+  module_tags = {
+    repository = "https://github.com/Temecez/consuming_modules"
+  }
 }
 
-# Every module from the aws bundle uses the SAME ref. To upgrade, change it in
-# every block (find-and-replace), then run: terraform init -upgrade
-# The version is promoted across environments by the pipeline: try it in dev
-# from a branch, and test/prod pick it up once it's merged to main.
+# Module versions are pinned once, in module_versions.tf. The version is
+# promoted across environments by the pipeline: try it in dev from a branch,
+# and test/prod pick it up once it's merged to main.
 module "logs_bucket" {
-  source = "git::https://github.com/Temecez/temecez_modules.git//modules/aws/s3-bucket?ref=aws/v1.1.0"
+  source = "${local.aws_modules}/s3-bucket?ref=${local.module_versions.aws}"
 
   bucket_name   = "${local.name_prefix}-${var.region}"
   force_destroy = var.bucket_force_destroy
 
-  tags = {
+  tags = merge(local.module_tags, {
     purpose = "logs"
-  }
+  })
 }

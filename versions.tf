@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">= 1.6.0"
+  # >= 1.8: module sources are built from locals (module_versions.tf).
+  required_version = ">= 1.8.0"
 
   required_providers {
     aws = {
